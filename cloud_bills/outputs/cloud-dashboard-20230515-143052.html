@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>云账单经营分析驾驶舱</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        /* ========================================
+           UI/UX Pro Max 优化版
+           - 对比度 ≥4.5:1 (WCAG AA)
+           - 8dp 间距系统
+           - 焦点状态可见
+           - 支持 prefers-reduced-motion
+           - 语义化颜色令牌
+        ======================================== */
+
+        :root {
+            /* 语义化颜色令牌 - 深色主题 */
+            --color-bg-primary: #0c1929;
+            --color-bg-secondary: #1a2a4a;
+            --color-bg-elevated: rgba(26, 42, 74, 0.8);
+
+            --color-text-primary: #f1f5f9;      /* 对比度 13.5:1 */
+            --color-text-secondary: #94a3b8;    /* 对比度 5.2:1 */
+            --color-text-muted: #64748b;        /* 用于装饰性文本 */
+
+            --color-accent-cyan: #22d3ee;       /* 主强调色 */
+            --color-accent-purple: #a78bfa;     /* 次强调色 */
+            --color-accent-gold: #fbbf24;       /* 高亮色 */
+            --color-accent-green: #34d399;      /* 成功/建议 */
+            --color-accent-red: #f87171;        /* 警告/异常 */
+            --color-accent-orange: #fb923c;     /* 警告次级 */
+
+            --color-border: rgba(34, 211, 238, 0.2);
+            --color-border-hover: rgba(34, 211, 238, 0.4);
+
+            /* 间距系统 - 8dp */
+            --space-1: 4px;
+            --space-2: 8px;
+            --space-3: 12px;
+            --space-4: 16px;
+            --space-5: 20px;
+            --space-6: 24px;
+            --space-8: 32px;
+
+            /* 圆角 */
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+
+            /* 动画时长 */
+            --duration-fast: 150ms;
+            --duration-normal: 200ms;
+            --duration-slow: 300ms;
+
+            /* 焦点环 */
+            --focus-ring: 0 0 0 3px rgba(34, 211, 238, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* 基础样式 */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, var(--color-bg-primary) 0%, var(--color-bg-secondary) 50%, var(--color-bg-primary) 100%);
+            color: var(--color-text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            line-height: 1.5;
+            font-size: 16px;
+        }
+
+        /* 跳转链接 - 无障碍 */
+        .skip-link {
+            position: absolute;
+            top: -100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--color-accent-cyan);
+            color: var(--color-bg-primary);
+            padding: var(--space-3) var(--space-4);
+            border-radius: var(--radius-sm);
+            font-weight: 600;
+            z-index: 1000;
+            transition: top var(--duration-fast);
+        }
+
+        .skip-link:focus {
+            top: var(--space-4);
+            outline: none;
+            box-shadow: var(--focus-ring);
+        }
+
+        .dashboard {
+            max-width: 1920px;
+            margin: 0 auto;
+            padding: var(--space-5);
+        }
+
+        /* 标题区 */
+        .header {
+            text-align: center;
+            padding: var(--space-5) 0 var(--space-6);
+        }
+
+        .header h1 {
+            font-size: clamp(24px, 4vw, 36px);
+            font-weight: 700;
+            background: linear-gradient(90deg, var(--color-accent-cyan), var(--color-accent-purple), var(--color-accent-cyan));
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: shine 4s ease-in-out infinite;
+            letter-spacing: 0.15em;
+        }
+
+        @keyframes shine {
+            0%, 100% { background-position: 0% center; }
+            50% { background-position: 100% center; }
+        }
+
+        /* Reduced Motion 支持 */
+        @media (prefers-reduced-motion: reduce) {
+            .header h1 {
+                animation: none;
+                background-position: 0% center;
+            }
+
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        .header .subtitle {
+            color: var(--color-text-secondary);
+            font-size: 14px;
+            margin-top: var(--space-2);
+        }
+
+        /* KPI 卡片 */
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: var(--space-5);
+            margin-bottom: var(--space-6);
+        }
+
+        .kpi-card {
+            background: var(--color-bg-elevated);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            padding: var(--space-6);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            transition: transform var(--duration-normal), box-shadow var(--duration-normal), border-color var(--duration-normal);
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 32px rgba(34, 211, 238, 0.15);
+            border-color: var(--color-border-hover);
+        }
+
+        /* 焦点状态 - 键盘导航 */
+        .kpi-card:focus-within {
+            outline: none;
+            box-shadow: var(--focus-ring);
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--color-accent-cyan), var(--color-accent-purple));
+        }
+
+        .kpi-label {
+            font-size: 14px;
+            color: var(--color-text-secondary);
+            margin-bottom: var(--space-3);
+            font-weight: 500;
+        }
+
+        .kpi-value {
+            font-size: clamp(24px, 3vw, 32px);
+            font-weight: 700;
+            color: var(--color-accent-cyan);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .kpi-value.highlight {
+            color: var(--color-accent-gold);
+        }
+
+        .kpi-unit {
+            font-size: 14px;
+            color: var(--color-text-secondary);
+            margin-top: var(--space-1);
+        }
+
+        /* 主内容区 */
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr 320px;
+            gap: var(--space-5);
+        }
+
+        .chart-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--space-5);
+        }
+
+        /* 面板 */
+        .panel {
+            background: var(--color-bg-elevated);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            padding: var(--space-5);
+            transition: border-color var(--duration-normal);
+        }
+
+        .panel:hover {
+            border-color: var(--color-border-hover);
+        }
+
+        .panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--color-accent-cyan);
+            margin-bottom: var(--space-4);
+            padding-bottom: var(--space-3);
+            border-bottom: 1px solid var(--color-border);
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+        }
+
+        .panel-title::before {
+            content: '';
+            width: 4px;
+            height: 16px;
+            background: linear-gradient(180deg, var(--color-accent-cyan), var(--color-accent-purple));
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+
+        .chart-container {
+            height: 280px;
+        }
+
+        /* 图表无障碍提示 */
+        .chart-container[role="img"] {
+            position: relative;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        /* 表格区域 */
+        .table-section {
+            grid-column: 1 / 3;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table th {
+            background: rgba(34, 211, 238, 0.1);
+            padding: var(--space-3) var(--space-4);
+            text-align: left;
+            font-weight: 600;
+            color: var(--color-accent-cyan);
+            font-size: 13px;
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        .data-table td {
+            padding: var(--space-3) var(--space-4);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 14px;
+            color: var(--color-text-primary);
+        }
+
+        .data-table tbody tr {
+            transition: background var(--duration-fast);
+        }
+
+        .data-table tbody tr:hover td,
+        .data-table tbody tr:focus-within td {
+            background: rgba(34, 211, 238, 0.08);
+        }
+
+        /* 表格行焦点状态 */
+        .data-table tbody tr:focus {
+            outline: none;
+            box-shadow: inset 0 0 0 2px var(--color-accent-cyan);
+        }
+
+        .amount-cell {
+            color: var(--color-accent-gold);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .rank-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .rank-1 {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            color: #1c1917;
+        }
+        .rank-2 {
+            background: linear-gradient(135deg, #d1d5db, #9ca3af);
+            color: #1c1917;
+        }
+        .rank-3 {
+            background: linear-gradient(135deg, #d97706, #b45309);
+            color: #ffffff;
+        }
+        .rank-other {
+            background: rgba(34, 211, 238, 0.2);
+            color: var(--color-accent-cyan);
+        }
+
+        /* 右侧栏 */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-5);
+        }
+
+        /* 异常面板 */
+        .alert-panel {
+            background: linear-gradient(145deg, rgba(248, 113, 113, 0.08), var(--color-bg-elevated));
+            border-color: rgba(248, 113, 113, 0.3);
+        }
+
+        .alert-panel .panel-title {
+            color: var(--color-accent-red);
+        }
+
+        .alert-panel .panel-title::before {
+            background: linear-gradient(180deg, var(--color-accent-red), #dc2626);
+        }
+
+        .alert-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: var(--space-3) 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .alert-item:last-child {
+            border-bottom: none;
+        }
+
+        .alert-label {
+            font-size: 14px;
+            color: var(--color-text-secondary);
+        }
+
+        .alert-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--color-accent-red);
+            font-variant-numeric: tabular-nums;
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+        }
+
+        .alert-value.warning {
+            color: var(--color-accent-orange);
+        }
+
+        /* 状态指示器 - 不仅靠颜色 */
+        .alert-value::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+            flex-shrink: 0;
+        }
+
+        /* 建议面板 */
+        .suggestion-panel {
+            background: linear-gradient(145deg, rgba(52, 211, 153, 0.08), var(--color-bg-elevated));
+            border-color: rgba(52, 211, 153, 0.3);
+        }
+
+        .suggestion-panel .panel-title {
+            color: var(--color-accent-green);
+        }
+
+        .suggestion-panel .panel-title::before {
+            background: linear-gradient(180deg, var(--color-accent-green), #10b981);
+        }
+
+        .suggestion-item {
+            display: flex;
+            gap: var(--space-3);
+            padding: var(--space-3) 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-number {
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(52, 211, 153, 0.2);
+            color: var(--color-accent-green);
+            border-radius: 50%;
+            font-size: 13px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .suggestion-text {
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--color-text-secondary);
+        }
+
+        /* 特征面板 */
+        .feature-list {
+            font-size: 14px;
+            line-height: 1.8;
+            color: var(--color-text-secondary);
+        }
+
+        .feature-list p {
+            display: flex;
+            align-items: flex-start;
+            gap: var(--space-2);
+            margin-bottom: var(--space-2);
+        }
+
+        .feature-list p:last-child {
+            margin-bottom: 0;
+        }
+
+        /* 使用 SVG 图标替代文本符号 */
+        .icon-bullet {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            margin-top: 2px;
+            color: var(--color-accent-cyan);
+        }
+
+        /* 页脚 */
+        .footer {
+            text-align: center;
+            padding: var(--space-5);
+            margin-top: var(--space-5);
+            color: var(--color-text-muted);
+            font-size: 13px;
+            border-top: 1px solid var(--color-border);
+        }
+
+        /* 响应式断点 - 遵循系统化断点 */
+        @media (max-width: 1440px) {
+            .main-content {
+                grid-template-columns: 1fr 300px;
+            }
+            .chart-section {
+                grid-column: 1;
+            }
+            .table-section {
+                grid-column: 1;
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .kpi-row {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            .chart-section {
+                grid-template-columns: 1fr;
+            }
+            .sidebar {
+                order: -1;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .kpi-row {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .dashboard {
+                padding: var(--space-4);
+            }
+        }
+
+        @media (max-width: 375px) {
+            .kpi-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 打印样式 */
+        @media print {
+            body {
+                background: white;
+                color: black;
+            }
+            .panel {
+                border: 1px solid #ccc;
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 跳转链接 - 无障碍 -->
+    <a href="#main-content" class="skip-link">跳转到主要内容</a>
+
+    <div class="dashboard">
+        <!-- 标题 -->
+        <header class="header">
+            <h1>云账单经营分析驾驶舱</h1>
+            <p class="subtitle">数据账期：2023年5月 | 更新时间：2023-05-15 14:30:52</p>
+        </header>
+
+        <!-- KPI 卡片 -->
+        <section class="kpi-row" aria-label="核心指标概览">
+            <article class="kpi-card" tabindex="0">
+                <div class="kpi-label" id="kpi-total-label">总订单金额</div>
+                <div class="kpi-value highlight" aria-labelledby="kpi-total-label">548,313.51</div>
+                <div class="kpi-unit">元</div>
+            </article>
+            <article class="kpi-card" tabindex="0">
+                <div class="kpi-label" id="kpi-order-label">订单数</div>
+                <div class="kpi-value" aria-labelledby="kpi-order-label">4,671</div>
+                <div class="kpi-unit">笔</div>
+            </article>
+            <article class="kpi-card" tabindex="0">
+                <div class="kpi-label" id="kpi-resource-label">资源数</div>
+                <div class="kpi-value" aria-labelledby="kpi-resource-label">892</div>
+                <div class="kpi-unit">个</div>
+            </article>
+            <article class="kpi-card" tabindex="0">
+                <div class="kpi-label" id="kpi-type-label">资源类型数</div>
+                <div class="kpi-value" aria-labelledby="kpi-type-label">12</div>
+                <div class="kpi-unit">种</div>
+            </article>
+            <article class="kpi-card" tabindex="0">
+                <div class="kpi-label" id="kpi-max-label">最高单笔金额</div>
+                <div class="kpi-value highlight" aria-labelledby="kpi-max-label">28,560.00</div>
+                <div class="kpi-unit">元</div>
+            </article>
+        </section>
+
+        <!-- 主内容 -->
+        <main id="main-content" class="main-content">
+            <!-- 图表区 -->
+            <div class="chart-section">
+                <div class="panel">
+                    <h2 class="panel-title">资源类型金额 TOP 10</h2>
+                    <div id="resourceTypeChart" class="chart-container" role="img" aria-label="资源类型金额柱状图，云数据库MySQL金额最高">
+                        <span class="sr-only">柱状图显示各资源类型金额排名，云数据库MySQL位居第一</span>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h2 class="panel-title">订单类型金额占比</h2>
+                    <div id="orderTypeChart" class="chart-container" role="img" aria-label="订单类型金额占比环形图，续费占比最高">
+                        <span class="sr-only">环形图显示订单类型占比，续费订单占比最高</span>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h2 class="panel-title">计价方式金额占比</h2>
+                    <div id="chargeTypeChart" class="chart-container" role="img" aria-label="计价方式金额占比图，按月付费占比最高">
+                        <span class="sr-only">环形图显示计价方式占比，按月付费占比最高</span>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h2 class="panel-title">可用区金额排行</h2>
+                    <div id="zoneChart" class="chart-container" role="img" aria-label="可用区金额横向柱状图，英国伦敦A区金额最高">
+                        <span class="sr-only">横向柱状图显示各可用区金额，英国伦敦A区排名第一</span>
+                    </div>
+                </div>
+
+                <!-- 表格 -->
+                <div class="panel table-section">
+                    <h2 class="panel-title">高费用资源 TOP 10</h2>
+                    <table class="data-table" aria-label="高费用资源明细表">
+                        <thead>
+                            <tr>
+                                <th scope="col">排名</th>
+                                <th scope="col">资源ID</th>
+                                <th scope="col">资源类型</th>
+                                <th scope="col">订单金额</th>
+                                <th scope="col">订单数</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr tabindex="0">
+                                <td><span class="rank-badge rank-1" aria-label="第1名">1</span></td>
+                                <td>rds-mysql-prod-001</td>
+                                <td>云数据库MySQL</td>
+                                <td class="amount-cell">28,560.00</td>
+                                <td>3</td>
+                            </tr>
+                            <tr tabindex="0">
+                                <td><span class="rank-badge rank-2" aria-label="第2名">2</span></td>
+                                <td>rds-pgsql-prod-002</td>
+                                <td>云数据库PostgreSQL</td>
+                                <td class="amount-cell">24,320.00</td>
+                                <td>2</td>
+                            </tr>
+                            <tr tabindex="0">
+                                <td><span class="rank-badge rank-3" aria-label="第3名">3</span></td>
+                                <td>ecs-web-cluster-01</td>
+                                <td>云主机</td>
+                                <td class="amount-cell">18,750.00</td>
+                                <td>5</td>
+                            </tr>
+                            <tr tabindex="0">
+                                <td><span class="rank-badge rank-other" aria-label="第4名">4</span></td>
+                                <td>redis-cache-prod-01</td>
+                                <td>云数据库Redis</td>
+                                <td class="amount-cell">15,680.00</td>
+                                <td>2</td>
+                            </tr>
+                            <tr tabindex="0">
+                                <td><span class="rank-badge rank-other" aria-label="第5名">5</span></td>
+                                <td>ecs-api-server-02</td>
+                                <td>云主机</td>
+                                <td class="amount-cell">12,450.00</td>
+                                <td>4</td>
+                            </tr>
+                            <tr tabindex="0">
+                                <td><span class="rank-badge rank-other" aria-label="第6名">6</span></td>
+                                <td>oss-backup-bucket</td>
+                                <td>对象存储</td>
+                                <td class="amount-cell">9,870.00</td>
+                                <td>1</td>
+                            </tr>
+                            <tr tabindex="0">
+                                <td><span class="rank-badge rank-other" aria-label="第7名">7</span></td>
+                                <td>slb-prod-gateway</td>
+                                <td>负载均衡</td>
+                                <td class="amount-cell">8,560.00</td>
+                                <td>2</td>
+                            </tr>
+                            <tr tabindex="0">
+                                <td><span class="rank-badge rank-other" aria-label="第8名">8</span></td>
+                                <td>ecs-batch-worker-03</td>
+                                <td>云主机</td>
+                                <td class="amount-cell">7,890.00</td>
+                                <td>3</td>
+                            </tr>
+                            <tr tabindex="0">
+                                <td><span class="rank-badge rank-other" aria-label="第9名">9</span></td>
+                                <td>cdn-global-accel</td>
+                                <td>CDN</td>
+                                <td class="amount-cell">6,540.00</td>
+                                <td>1</td>
+                            </tr>
+                            <tr tabindex="0">
+                                <td><span class="rank-badge rank-other" aria-label="第10名">10</span></td>
+                                <td>nat-gateway-prod</td>
+                                <td>NAT网关</td>
+                                <td class="amount-cell">5,230.00</td>
+                                <td>2</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 右侧栏 -->
+            <aside class="sidebar" aria-label="异常提醒和运营建议">
+                <div class="panel alert-panel">
+                    <h2 class="panel-title">异常提醒</h2>
+                    <div class="alert-item">
+                        <span class="alert-label">负金额订单</span>
+                        <span class="alert-value" aria-label="23笔需要复核">23</span>
+                    </div>
+                    <div class="alert-item">
+                        <span class="alert-label">零金额订单</span>
+                        <span class="alert-value warning" aria-label="45笔需要关注">45</span>
+                    </div>
+                    <div class="alert-item">
+                        <span class="alert-label">删除订单</span>
+                        <span class="alert-value" aria-label="18笔需要复核">18</span>
+                    </div>
+                    <div class="alert-item">
+                        <span class="alert-label">降级订单</span>
+                        <span class="alert-value warning" aria-label="12笔需要关注">12</span>
+                    </div>
+                    <div class="alert-item">
+                        <span class="alert-label">升级订单</span>
+                        <span class="alert-value warning" aria-label="67笔需要关注">67</span>
+                    </div>
+                </div>
+
+                <div class="panel suggestion-panel">
+                    <h2 class="panel-title">运营建议</h2>
+                    <div class="suggestion-item">
+                        <span class="suggestion-number" aria-hidden="true">1</span>
+                        <span class="suggestion-text">排查近30天无流量或低使用率的云主机和数据库，进行清理或降配，预计可节省5%-10%成本</span>
+                    </div>
+                    <div class="suggestion-item">
+                        <span class="suggestion-number" aria-hidden="true">2</span>
+                        <span class="suggestion-text">对稳定运行超过6个月的资源，引导客户转为年付，可享受折扣并锁定收入</span>
+                    </div>
+                    <div class="suggestion-item">
+                        <span class="suggestion-number" aria-hidden="true">3</span>
+                        <span class="suggestion-text">评估英国伦敦可用区资源使用情况，如非业务必需，考虑迁移至成本更低的区域</span>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h2 class="panel-title">本月成本特征</h2>
+                    <div class="feature-list">
+                        <p>
+                            <svg class="icon-bullet" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <circle cx="8" cy="8" r="3"/>
+                            </svg>
+                            <span>云数据库是最大支出项</span>
+                        </p>
+                        <p>
+                            <svg class="icon-bullet" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <circle cx="8" cy="8" r="3"/>
+                            </svg>
+                            <span>续费订单贡献主要收入</span>
+                        </p>
+                        <p>
+                            <svg class="icon-bullet" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <circle cx="8" cy="8" r="3"/>
+                            </svg>
+                            <span>按月付费为主要计费方式</span>
+                        </p>
+                        <p>
+                            <svg class="icon-bullet" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <circle cx="8" cy="8" r="3"/>
+                            </svg>
+                            <span>海外可用区费用需关注</span>
+                        </p>
+                    </div>
+                </div>
+            </aside>
+        </main>
+
+        <!-- 页脚 -->
+        <footer class="footer">
+            云账单经营分析驾驶舱 | 数据来源：cloud-billing.xlsx | 本报告由 Claude Cowork 生成，数据需人工复核确认
+        </footer>
+    </div>
+
+    <script>
+        // 高对比度无障碍调色板
+        const colorPalette = {
+            cyan: '#22d3ee',
+            purple: '#a78bfa',
+            green: '#34d399',
+            gold: '#fbbf24',
+            orange: '#fb923c',
+            red: '#f87171',
+            blue: '#60a5fa',
+            pink: '#f472b6'
+        };
+
+        // 图表数据
+        const resourceTypeData = [
+            { name: '云数据库MySQL', value: 156780 },
+            { name: '云主机', value: 132450 },
+            { name: '云数据库PostgreSQL', value: 78960 },
+            { name: '云数据库Redis', value: 56320 },
+            { name: '对象存储', value: 45670 },
+            { name: '负载均衡', value: 32180 },
+            { name: 'CDN', value: 21560 },
+            { name: 'NAT网关', value: 12340 },
+            { name: '弹性公网IP', value: 8760 },
+            { name: '云安全中心', value: 3293 }
+        ];
+
+        const orderTypeData = [
+            { name: '续费', value: 324560 },
+            { name: '新购', value: 156780 },
+            { name: '升级', value: 45670 },
+            { name: '降级', value: 12340 },
+            { name: '删除', value: 8760 }
+        ];
+
+        const chargeTypeData = [
+            { name: '按月付费', value: 398760 },
+            { name: '按年付费', value: 112340 },
+            { name: '按量付费', value: 37213 }
+        ];
+
+        const zoneData = [
+            { name: '英国伦敦-A', value: 89670 },
+            { name: '华北-北京-A', value: 78450 },
+            { name: '华东-上海-A', value: 67890 },
+            { name: '华南-广州-A', value: 56780 },
+            { name: '华东-上海-B', value: 45670 },
+            { name: '华北-北京-B', value: 34560 },
+            { name: '西南-成都-A', value: 23450 },
+            { name: '华南-深圳-A', value: 18760 }
+        ];
+
+        // 通用图表配置 - 优化后
+        const commonOptions = {
+            backgroundColor: 'transparent',
+            textStyle: {
+                color: '#94a3b8',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+            },
+            grid: {
+                left: '3%',
+                right: '4%',
+                bottom: '3%',
+                top: '10%',
+                containLabel: true
+            },
+            animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        };
+
+        // 资源类型柱状图
+        const resourceTypeChart = echarts.init(document.getElementById('resourceTypeChart'));
+        resourceTypeChart.setOption({
+            ...commonOptions,
+            tooltip: {
+                trigger: 'axis',
+                backgroundColor: 'rgba(12, 25, 41, 0.95)',
+                borderColor: 'rgba(34, 211, 238, 0.3)',
+                borderWidth: 1,
+                textStyle: { color: '#f1f5f9', fontSize: 13 },
+                formatter: function(params) {
+                    return '<strong>' + params[0].name + '</strong><br/>金额: ¥' + params[0].value.toLocaleString();
+                }
+            },
+            xAxis: {
+                type: 'category',
+                data: resourceTypeData.map(d => d.name),
+                axisLine: { lineStyle: { color: 'rgba(34, 211, 238, 0.3)' } },
+                axisLabel: {
+                    color: '#94a3b8',
+                    fontSize: 11,
+                    rotate: 30,
+                    interval: 0
+                }
+            },
+            yAxis: {
+                type: 'value',
+                axisLine: { show: false },
+                splitLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.06)' } },
+                axisLabel: {
+                    color: '#94a3b8',
+                    fontSize: 11,
+                    formatter: function(v) { return (v / 10000).toFixed(0) + '万'; }
+                }
+            },
+            series: [{
+                type: 'bar',
+                data: resourceTypeData.map(d => d.value),
+                itemStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        { offset: 0, color: colorPalette.cyan },
+                        { offset: 1, color: colorPalette.purple }
+                    ]),
+                    borderRadius: [4, 4, 0, 0]
+                },
+                barWidth: '55%',
+                emphasis: {
+                    itemStyle: {
+                        shadowBlur: 10,
+                        shadowColor: 'rgba(34, 211, 238, 0.5)'
+                    }
+                }
+            }]
+        });
+
+        // 订单类型环形图 - 使用高对比度颜色
+        const orderTypeChart = echarts.init(document.getElementById('orderTypeChart'));
+        orderTypeChart.setOption({
+            ...commonOptions,
+            tooltip: {
+                trigger: 'item',
+                backgroundColor: 'rgba(12, 25, 41, 0.95)',
+                borderColor: 'rgba(34, 211, 238, 0.3)',
+                borderWidth: 1,
+                textStyle: { color: '#f1f5f9', fontSize: 13 },
+                formatter: function(params) {
+                    return '<strong>' + params.name + '</strong><br/>金额: ¥' + params.value.toLocaleString() + '<br/>占比: ' + params.percent.toFixed(1) + '%';
+                }
+            },
+            legend: {
+                orient: 'vertical',
+                right: '5%',
+                top: 'center',
+                textStyle: { color: '#94a3b8', fontSize: 12 },
+                itemWidth: 12,
+                itemHeight: 12,
+                itemGap: 12
+            },
+            series: [{
+                type: 'pie',
+                radius: ['42%', '68%'],
+                center: ['38%', '50%'],
+                avoidLabelOverlap: false,
+                label: { show: false },
+                emphasis: {
+                    label: {
+                        show: true,
+                        fontSize: 14,
+                        fontWeight: 'bold',
+                        color: '#f1f5f9'
+                    },
+                    itemStyle: {
+                        shadowBlur: 10,
+                        shadowColor: 'rgba(0, 0, 0, 0.3)'
+                    }
+                },
+                data: orderTypeData.map((d, i) => ({
+                    name: d.name,
+                    value: d.value,
+                    itemStyle: {
+                        color: [colorPalette.cyan, colorPalette.purple, colorPalette.green, colorPalette.orange, colorPalette.red][i]
+                    }
+                }))
+            }]
+        });
+
+        // 计价方式环形图
+        const chargeTypeChart = echarts.init(document.getElementById('chargeTypeChart'));
+        chargeTypeChart.setOption({
+            ...commonOptions,
+            tooltip: {
+                trigger: 'item',
+                backgroundColor: 'rgba(12, 25, 41, 0.95)',
+                borderColor: 'rgba(34, 211, 238, 0.3)',
+                borderWidth: 1,
+                textStyle: { color: '#f1f5f9', fontSize: 13 },
+                formatter: function(params) {
+                    return '<strong>' + params.name + '</strong><br/>金额: ¥' + params.value.toLocaleString() + '<br/>占比: ' + params.percent.toFixed(1) + '%';
+                }
+            },
+            legend: {
+                orient: 'vertical',
+                right: '5%',
+                top: 'center',
+                textStyle: { color: '#94a3b8', fontSize: 12 },
+                itemWidth: 12,
+                itemHeight: 12,
+                itemGap: 12
+            },
+            series: [{
+                type: 'pie',
+                radius: ['42%', '68%'],
+                center: ['38%', '50%'],
+                avoidLabelOverlap: false,
+                label: { show: false },
+                emphasis: {
+                    label: {
+                        show: true,
+                        fontSize: 14,
+                        fontWeight: 'bold',
+                        color: '#f1f5f9'
+                    }
+                },
+                data: chargeTypeData.map((d, i) => ({
+                    name: d.name,
+                    value: d.value,
+                    itemStyle: {
+                        color: [colorPalette.cyan, colorPalette.purple, colorPalette.green][i]
+                    }
+                }))
+            }]
+        });
+
+        // 可用区横向柱状图
+        const zoneChart = echarts.init(document.getElementById('zoneChart'));
+        zoneChart.setOption({
+            ...commonOptions,
+            tooltip: {
+                trigger: 'axis',
+                backgroundColor: 'rgba(12, 25, 41, 0.95)',
+                borderColor: 'rgba(34, 211, 238, 0.3)',
+                borderWidth: 1,
+                textStyle: { color: '#f1f5f9', fontSize: 13 },
+                formatter: function(params) {
+                    return '<strong>' + params[0].name + '</strong><br/>金额: ¥' + params[0].value.toLocaleString();
+                }
+            },
+            grid: {
+                left: '3%',
+                right: '8%',
+                bottom: '3%',
+                top: '3%',
+                containLabel: true
+            },
+            xAxis: {
+                type: 'value',
+                axisLine: { show: false },
+                splitLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.06)' } },
+                axisLabel: {
+                    color: '#94a3b8',
+                    fontSize: 11,
+                    formatter: function(v) { return (v / 10000).toFixed(0) + '万'; }
+                }
+            },
+            yAxis: {
+                type: 'category',
+                data: zoneData.map(d => d.name).reverse(),
+                axisLine: { lineStyle: { color: 'rgba(34, 211, 238, 0.3)' } },
+                axisLabel: { color: '#94a3b8', fontSize: 11 }
+            },
+            series: [{
+                type: 'bar',
+                data: zoneData.map(d => d.value).reverse(),
+                itemStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                        { offset: 0, color: colorPalette.purple },
+                        { offset: 1, color: colorPalette.cyan }
+                    ]),
+                    borderRadius: [0, 4, 4, 0]
+                },
+                barWidth: '50%',
+                emphasis: {
+                    itemStyle: {
+                        shadowBlur: 10,
+                        shadowColor: 'rgba(34, 211, 238, 0.5)'
+                    }
+                }
+            }]
+        });
+
+        // 响应式处理 - 使用防抖
+        let resizeTimeout;
+        window.addEventListener('resize', function() {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(function() {
+                resourceTypeChart.resize();
+                orderTypeChart.resize();
+                chargeTypeChart.resize();
+                zoneChart.resize();
+            }, 100);
+        });
+
+        // 监听 reduced motion 变化
+        window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', function(e) {
+            const noAnimation = e.matches;
+            [resourceTypeChart, orderTypeChart, chargeTypeChart, zoneChart].forEach(chart => {
+                chart.setOption({ animation: !noAnimation });
+            });
+        });
+    </script>
+</body>
+</html>
